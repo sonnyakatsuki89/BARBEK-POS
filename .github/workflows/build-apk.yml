@@ -1,41 +1,48 @@
+
 name: Build BARBEK POS APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Set up Gradle
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Unzip project
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract project
         run: |
-          PROJECT_DIR="$GITHUB_WORKSPACE/BARBEK_POS_Android"
-          mkdir -p "$PROJECT_DIR"
-          unzip -o "$GITHUB_WORKSPACE/BARBEK_POS_Source_fixed.zip" -d "$GITHUB_WORKSPACE"
-          test -f "$PROJECT_DIR/app/build.gradle"
+          mkdir -p /tmp/barbek
+          unzip -o "$(find . -maxdepth 1 -iname '*.zip' | head -n 1)" -d /tmp/barbek
+          PROJECT_DIR="$(dirname "$(find /tmp/barbek -name settings.gradle | head -n 1)")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
-        run: gradle -p "$GITHUB_WORKSPACE/BARBEK_POS_Android" assembleDebug --no-daemon
+        run: gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BARBEK-POS-debug
-          path: BARBEK_POS_Android/app/build/outputs/apk/debug/app-debug.apk
+          name: BARBEK-POS-APK
+          path: /tmp/barbek/**/build/outputs/apk/debug/*.apk
